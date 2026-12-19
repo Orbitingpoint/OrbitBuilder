@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Windows (captive-runtime) descriptor for the CN 1.8.1 client used by GlobalPoint. -->
+<application xmlns="http://ns.adobe.com/air/application/51.0">
+    <id>com.leiting.wf</id>
+    <versionNumber>1.8.1</versionNumber>
+    <filename>WorldFlipper</filename>
+    <name>World Flipper</name>
+    <extensions>
+        <extensionID>com.distriqt.Battery</extensionID>
+        <extensionID>com.distriqt.Core</extensionID>
+        <extensionID>jp.cygames.GooglePlayServicesANE</extensionID>
+        <extensionID>com.tuarua.frekotlin</extensionID>
+        <extensionID>pinball.assetDownload</extensionID>
+        <extensionID>pinball.ane.getbuild</extensionID>
+        <extensionID>com.digitalstrawberry.ane.share</extensionID>
+        <extensionID>pinball.screen</extensionID>
+        <extensionID>pinball.checkapp</extensionID>
+        <extensionID>pinball.ane.googleId</extensionID>
+        <extensionID>pinball.vibration</extensionID>
+        <extensionID>com.gibits.leitingaar</extensionID>
+        <extensionID>com.gbitstools</extensionID>
+    </extensions>
+    <initialWindow>
+        <content>worldflipper_android_release.swf</content>
+        <visible>true</visible>
+        <width>540</width>
+        <height>960</height>
+        <!-- near the top left, so the bottom of a tall window is not below the screen edge -->
+        <x>80</x>
+        <y>40</y>
+        <minimizable>true</minimizable>
+        <maximizable>false</maximizable>
+        <resizable>false</resizable>
+        <renderMode>direct</renderMode>
+        <depthAndStencil>true</depthAndStencil>
+    </initialWindow>
+    <supportedLanguages>zh en</supportedLanguages>
+    <icon>
+        <image48x48>icons/icon-48.png</image48x48>
+        <image192x192>icons/icon-192.png</image192x192>
+    </icon>
+</application>

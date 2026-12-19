@@ -107,10 +107,16 @@ class ModController {
 	}
 
 	public function load():Void {
-		target = Patcher.loadTarget(appDir);
+		if (target == null) target = Patcher.loadTarget(appDir);
 		ModStore.extractDefaults(appDir, log);
-		mods = ModStore.load(appDir, log);
+		mods = ModStore.loadFor(appDir, target.game, log);
 		panel.populate(mods);
+	}
+
+	/** Switches to the game in this APK or SWF and shows the mods written for it. */
+	public function selectGame(input:String):Void {
+		target = Patcher.detect(appDir, input);
+		load();
 	}
 
 	public function toggle(index:Int, enabled:Bool):Void {

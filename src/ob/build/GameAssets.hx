@@ -30,13 +30,13 @@ class GameAssets {
 			var paths = gameAssetPaths(target.swfAssetPath);
 			var swf = apk.read(paths.swf);
 			log('SWF in APK: ${swf.length} bytes, sha256 ${Patcher.sha256(swf).substr(0, 16)}...');
-			for (name in COMPANIONS) assets.set(name, apk.read(paths.prefix + name));
+			for (name in target.companions) assets.set(name, apk.read(paths.prefix + name));
 			return {swf: swf, assets: assets, fromApk: true};
 		}
 
 		var dir = Path.directory(input);
 		if (dir == null || dir.length == 0) dir = ".";
-		for (name in COMPANIONS) {
+		for (name in target.companions) {
 			var p = Util.join([dir, name]);
 			if (!sys.FileSystem.exists(p)) throw 'Missing required game asset: $p';
 			assets.set(name, Util.readBytes(p));
