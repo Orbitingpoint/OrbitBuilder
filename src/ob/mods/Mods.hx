@@ -41,12 +41,31 @@ class ConfigSpec {
 	}
 }
 
+/** One class ActionScript replacement inside a mod. */
+class Patch {
+	public var target:String;
+	public var source:String;
+	public var file:String;
+
+	public function new(target:String, source:String, file:String) {
+		this.target = target;
+		this.source = source;
+		this.file = file;
+	}
+}
+
 /**
  * A mod is one zip file under mods/. The zip contains a mod.json metadata file
- * and one .as source file:
+ * and one or more .as source files. A zip with a single target uses the old
+ * shape:
  *
  *   mod.json     name, description, target, platform, enabled and config[]
  *   *.as         whole-class ActionScript replacement
+ *
+ * Several classes can be bundled into one mod with a "targets" array, where
+ * each entry names the class and the .as file that replaces it:
+ *
+ *   "targets": [ { "target": "com.foo.Bar", "file": "bar.as" }, ... ]
  */
 class Mod {
 	public var id:String;
@@ -55,19 +74,19 @@ class Mod {
 	public var target:String;
 	public var platform:String;
 	public var enabled:Bool;
-	public var source:String;
+	public var patches:Array<Patch>;
 	public var file:String;
 	public var config:Array<ConfigSpec>;
 
-	public function new(id:String, name:String, desc:String, target:String, platform:String,
-			enabled:Bool, source:String, file:String, config:Array<ConfigSpec>) {
+	public function new(id:String, name:String, desc:String, platform:String,
+			enabled:Bool, patches:Array<Patch>, file:String, config:Array<ConfigSpec>) {
 		this.id = id;
 		this.name = name;
 		this.desc = desc;
-		this.target = target;
+		this.target = patches.length == 1 ? patches[0].target : '${patches.length} classes';
 		this.platform = platform;
 		this.enabled = enabled;
-		this.source = source;
+		this.patches = patches;
 		this.file = file;
 		this.config = config;
 	}
@@ -239,17 +258,46 @@ class ModStore {
 			for (name in names) if (StringTools.endsWith(name.toLowerCase(), ".json")) { metaName = name; break; }
 		}
 		if (metaName == null) throw "mod zip has no mod.json";
-		if (sourceNames.length != 1) throw "mod zip must contain exactly one .as source";
-		var srcName = sourceNames[0];
-		var meta:Dynamic = Json.parse(zip.read(metaName).toString());
+		var metaText = zip.read(metaName).toString();
+		// Editors on Windows may save mod.json with a UTF-8 BOM; the JSON
+		// parser rejects that byte, so drop it before parsing.
+		if (StringTools.startsWith(metaText, "\uFEFF")) metaText = metaText.substr(1);
+		var meta:Dynamic = Json.parse(metaText);
 		if (meta == null) throw "mod.json is not valid JSON";
 
 		var type = str(meta, "type", "as3").toLowerCase();
 		if (type != "as3") throw 'unsupported mod type "$type" (only as3 is supported)';
-		var target = str(meta, "target", "");
 		var platform = str(meta, "platform", "all").toLowerCase();
-		if (target.length == 0) throw 'mod needs a "target" class';
 		if (platform != "all" && platform != "pc") throw 'unknown platform "$platform"';
+
+		if (sourceNames.length == 0) throw "mod zip has no .as source";
+
+		// A "targets" array bundles several class replacements into one mod.
+		var patches = new Array<Patch>();
+		var list:Dynamic = Reflect.field(meta, "targets");
+		if (list != null) {
+			if (!Std.isOfType(list, Array)) throw '"targets" must be an array';
+			for (entry in (cast list:Array<Dynamic>)) {
+				var t = str(entry, "target", "");
+				var f = str(entry, "file", "");
+				if (t.length == 0) throw 'each "targets" entry needs a "target" class';
+				if (f.length == 0) throw 'each "targets" entry needs a "file"';
+				var srcName = sourceFor(sourceNames, f);
+				patches.push(new Patch(t, zip.read(srcName).toString(), srcName));
+			}
+		} else {
+			var target = str(meta, "target", "");
+			if (target.length == 0) throw 'mod needs a "target" class (or a "targets" array)';
+			if (sourceNames.length != 1) throw "mod zip must contain exactly one .as source";
+			var srcName = sourceNames[0];
+			patches.push(new Patch(target, zip.read(srcName).toString(), srcName));
+		}
+		if (patches.length == 0) throw "mod has no class targets";
+		var seen = new Map<String, Bool>();
+		for (p in patches) {
+			if (seen.exists(p.target)) throw 'mod repeats target ${p.target}';
+			seen.set(p.target, true);
+		}
 
 		var config = new Array<ConfigSpec>();
 		var arr:Dynamic = Reflect.field(meta, "config");
@@ -266,9 +314,20 @@ class ModStore {
 			str(meta, "id", Util.fileStem(file)),
 			str(meta, "name", Util.fileStem(file)),
 			str(meta, "description", ""),
-			target, platform, boolField(meta, "enabled", true),
-			zip.read(srcName).toString(), file, config
+			platform, boolField(meta, "enabled", true),
+			patches, file, config
 		);
+	}
+
+	/** Resolves a "targets" file entry to the exact zip entry name. */
+	static function sourceFor(sourceNames:Array<String>, wanted:String):String {
+		var w = wanted.toLowerCase();
+		for (n in sourceNames) if (n.toLowerCase() == w) return n;
+		for (n in sourceNames) {
+			var base = n.substr(n.lastIndexOf("/") + 1);
+			if (base.toLowerCase() == w) return n;
+		}
+		throw 'mod zip has no source file "$wanted"';
 	}
 
 	static function str(o:Dynamic, key:String, fallback:String):String {

@@ -13,6 +13,7 @@
 -resource OrbitResources/res/mods/screen-fit-window.zip@mods/screen-fit-window.zip
 -resource OrbitResources/res/mods/live-resize.zip@mods/live-resize.zip
 -resource OrbitResources/res/mods/server-redirect.zip@mods/server-redirect.zip
+-resource OrbitResources/res/mods/reflipped-compat-layer.zip@mods/reflipped-compat-layer.zip
 # assets
 -resource OrbitResources/res/icon.ico@icon.ico
 
