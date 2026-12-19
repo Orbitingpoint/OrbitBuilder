@@ -43,6 +43,7 @@ import ob.mods.Mods.ModConfig;
 import ob.mods.Mods.ModStore;
 
 import ob.build.PcBuild.PcBuild;
+import ob.build.CnPatch.CnPatch;
 import ob.build.Decompiler.Decompiler;
 import ob.build.Decompiler.Deobfuscator;
 import ob.build.Staging.Descriptor;

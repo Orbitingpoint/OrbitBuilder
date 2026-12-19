@@ -98,16 +98,45 @@ class ByteBuf {
 
 
 
-/** What the supported game build looks like (target.json next to the exe). */
+/** What a supported game build looks like (target.json next to the exe is the 0.0.81 one). */
 class PatchTarget {
 	public var swfAssetPath:String;
 	public var swfSha256:String;
 	public var abcName:String;
 
+	/** Game version, also what a mod's "game" field has to say to apply. */
+	public var game:String = "0.0.81";
+	public var title:String = "World Flipper 0.0.81";
+	/** Files next to the SWF that go into the package. */
+	public var companions:Array<String> = GameAssets.COMPANIONS;
+	/** Folder with this game's own descriptor and extensions; empty = the paths in the settings. */
+	public var packDir:String = "";
+	/** Build folder prefix. */
+	public var jobPrefix:String = "pc-";
+	/** The CN client: readable names already, patched by CnPatch, any GlobalPoint build of it. */
+	public var cn:Bool = false;
+
 	public function new(swfAssetPath:String, swfSha256:String, abcName:String) {
 		this.swfAssetPath = swfAssetPath;
 		this.swfSha256 = swfSha256;
 		this.abcName = abcName;
+	}
+
+	/** GlobalPoint's World Flipper 1.8.1 (com.leiting.wf). */
+	public static function cn181(appDir:String):PatchTarget {
+		var t = new PatchTarget("assets/worldflipper_android_release.swf",
+			"dbc0903198d2e165d0de49a7f88d55350d22edcb5ac761a63b07a2e87e9b9217", "boot_ffc6");
+		t.game = "1.8.1";
+		t.title = "World Flipper 1.8.1 (GlobalPoint)";
+		t.companions = [
+			"BackgroundWorker-app.xml", "BackgroundWorker.swf", "area.json", "bundle.zip", "bundle.zip.sha1",
+			"commonConfig.properties", "firebase-messaging.properties", "leiting.properties", "permissions.json",
+			"sdkConfig.properties", "supplierconfig.json", "version.properties"
+		];
+		t.packDir = Util.join([appDir, "games", "1.8.1"]);
+		t.jobPrefix = "cn-";
+		t.cn = true;
+		return t;
 	}
 
 	public function toString():String {

@@ -7,7 +7,16 @@ import haxe.zip.Uncompress;
 
 /** Windows (AIR bundle) build. */
 class PcBuild {
-	public static function checkPrereqs(s:ObSettings, log:String->Void):Void {
+	/** The descriptor and extension folders to use: the game's own pack first, then the settings. */
+	static function descriptorFor(target:PatchTarget, s:ObSettings):String {
+		return target.packDir.length == 0 ? s.appDesc : Util.join([target.packDir, "application-win.xml"]);
+	}
+
+	static function aneDirsFor(target:PatchTarget, s:ObSettings):Array<String> {
+		return target.packDir.length == 0 ? [s.aneDir] : [Util.join([target.packDir, "ane"]), s.aneDir];
+	}
+
+	public static function checkPrereqs(target:PatchTarget, s:ObSettings, log:String->Void):Void {
 		var adt = Util.join([s.airSdk, "bin", "adt.bat"]);
 		if (!FileSystem.exists(adt)) throw 'AIR SDK adt.bat not found: $adt (Tools > Tool paths and build settings).';
 		var anes = FileSystem.exists(s.aneDir) && FileSystem.isDirectory(s.aneDir)
@@ -15,11 +24,13 @@ class PcBuild {
 			: [];
 		if (anes.length < 15) throw 'Need 15 Windows .ane files in AneDir, found ${anes.length} in ${s.aneDir} (Tools > Tool paths and build settings).';
 		if (!FileSystem.exists(s.certP12)) throw 'Signing cert not found: ${s.certP12} (Tools > Tool paths and build settings).';
-		if (!FileSystem.exists(s.appDesc)) throw 'App descriptor not found: ${s.appDesc} (Tools > Tool paths and build settings).';
+		var appDesc = descriptorFor(target, s);
+		if (!FileSystem.exists(appDesc)) throw 'App descriptor not found: $appDesc'
+			+ (target.packDir.length == 0 ? ' (Tools > Tool paths and build settings).' : '.');
 		log('Prereqs OK: adt + ${anes.length} ANEs + cert + descriptor.');
 	}
 
-	static function prepareExtDir(aneDir:String, appDesc:String, job:String, log:String->Void):String {
+	static function prepareExtDir(aneDirs:Array<String>, appDesc:String, job:String, log:String->Void):String {
 		// Copy only the ANEs listed in the app descriptor
 		var ids = new Map<String, Bool>();
 		var re = new EReg("<extensionID>([^<]+)</extensionID>", "");
@@ -32,8 +43,12 @@ class PcBuild {
 		Util.mkdirs(ext);
 		var n = 0;
 		for (id in ids.keys()) {
-			var src = Util.join([aneDir, id + ".ane"]);
-			if (!FileSystem.exists(src)) throw 'Missing ANE for $id (expected $src).';
+			var src:String = null;
+			for (d in aneDirs) {
+				var p = Util.join([d, id + ".ane"]);
+				if (src == null && FileSystem.exists(p)) src = p;
+			}
+			if (src == null) throw 'Missing ANE for $id (looked in ${aneDirs.join(", ")}).';
 			Util.copyFile(src, Util.join([ext, id + ".ane"]));
 			n++;
 		}
@@ -46,21 +61,23 @@ class PcBuild {
 	 */
 	public static function run(input:String, mods:Array<Mod>, target:PatchTarget,
 			s:ObSettings, log:String->Void):String {
-		checkPrereqs(s, log);
-		var job = Util.join([s.outDir, "pc-" + Util.stamp()]);
+		checkPrereqs(target, s, log);
+		log("Building " + target.title + ".");
+		var job = Util.join([s.outDir, target.jobPrefix + Util.stamp()]);
 		var stage = Util.join([job, "app"]);
 		Util.mkdirs(stage);
 		var files = GameAssets.load(input, target, log);
 		var swf = files.swf;
 		if (!files.fromApk) log('Source SWF: ${swf.length} bytes, sha256 ${Patcher.sha256(swf).substr(0, 16)}...');
 		SwfCheck.check(swf, target, log);
-		if (s.deobfuscate) swf = Deobfuscator.run(swf, target, Util.join([job, "deobf-names.tsv"]), log);
+		if (target.cn) swf = CnPatch.apply(swf, target, log);
+		else if (s.deobfuscate) swf = Deobfuscator.run(swf, target, Util.join([job, "deobf-names.tsv"]), log);
 		else log("Deobfuscation disabled in settings; identifiers stay obfuscated.");
 		swf = CodePatcher.apply(swf, mods, s, Util.join([job, "codework"]), log);
 		Util.writeBytes(Util.join([stage, "worldflipper_android_release.swf"]), swf);
-		for (name in GameAssets.COMPANIONS) Util.writeBytes(Util.join([stage, name]), files.assets.get(name));
+		for (name in target.companions) Util.writeBytes(Util.join([stage, name]), files.assets.get(name));
 		var desc = Util.join([stage, "application-win.xml"]);
-		Util.copyFile(s.appDesc, desc);
+		Util.copyFile(descriptorFor(target, s), desc);
 		var liveResize = false;
 		for (m in mods) {
 			if (ModConfig.isEnabled(m) && (m.platform == "all" || m.platform == "pc")
@@ -70,19 +87,17 @@ class PcBuild {
 		if (liveResize) log("Live resize/maximize enabled (live-resize mod).");
 		if (!FileSystem.exists(s.iconsDir)) throw 'Icons folder not found: ${s.iconsDir}';
 		Util.copyDir(s.iconsDir, Util.join([stage, "icons"]));
-		var extdir = prepareExtDir(s.aneDir, Util.join([stage, "application-win.xml"]), job, log);
+		var extdir = prepareExtDir(aneDirsFor(target, s), Util.join([stage, "application-win.xml"]), job, log);
 		var adt = Util.join([s.airSdk, "bin", "adt.bat"]);
 		var bundle = Util.join([job, "WorldFlipperPC"]);
 		Proc.run(adt, [
 			"-package", "-storetype", "pkcs12", "-keystore", s.certP12, "-storepass", s.certPass,
 			"-target", "bundle", bundle, Util.join([stage, "application-win.xml"]),
-			"-C", stage, "worldflipper_android_release.swf", "icons", "bundle.zip", "bundle.zip.sha1",
-			"firebase-messaging.properties", "kakao_game_sdk_configuration.xml",
-			"-extdir", extdir
-		], job, log);
+			"-C", stage, "worldflipper_android_release.swf", "icons"
+		].concat(target.companions).concat(["-extdir", extdir]), job, log);
 		var exe = Util.join([bundle, "WorldFlipper.exe"]);
 		if (!FileSystem.exists(exe)) throw "ADT finished but WorldFlipper.exe is missing.";
-		writeShimServer(bundle, mods, log);
+		if (!target.cn) writeShimServer(bundle, mods, log);
 		log('WINDOWS BUILD OK: $exe');
 		return exe;
 	}

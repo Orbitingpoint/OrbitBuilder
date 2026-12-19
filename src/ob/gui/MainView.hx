@@ -77,11 +77,12 @@ class MainView extends MainLayout {
 		inputPath = path;
 		swfField.text = path;
 		try {
-			mods.load();
-			log('Game selected: ${Util.fileName(path)} (${FileSystem.stat(path).size} bytes).');
+			mods.selectGame(path);
+			log('${mods.target.title} selected: ${Util.fileName(path)}, ${mods.mods.length} mod(s) for it.');
 		} catch (e:Dynamic) {
 			log("ERROR: " + Util.describe(e));
 		}
+		deobfCheck.disabled = mods.target != null && mods.target.cn;
 	}
 
 	/** Opens the dialog that owns every external tool path, then saves on OK. */

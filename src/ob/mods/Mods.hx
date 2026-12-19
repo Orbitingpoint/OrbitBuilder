@@ -11,6 +11,15 @@ class Patcher {
 		return haxe.crypto.Sha256.make(b).toHex();
 	}
 
+	/** The game version inside an APK, or in the folder of an extracted SWF. */
+	public static function detect(appDir:String, input:String):PatchTarget {
+		var marker = "leiting.properties"; // only the CN client has it
+		var cn = ZipFile.isZip(input)
+			? new ZipFile(input).has("assets/" + marker)
+			: FileSystem.exists(Util.join([haxe.io.Path.directory(input), marker]));
+		return cn ? PatchTarget.cn181(appDir) : loadTarget(appDir);
+	}
+
 	/** target.json next to the exe (falls back to the embedded copy). */
 	public static function loadTarget(appDir:String):PatchTarget {
 		var path = Util.join([appDir, "target.json"]);
@@ -59,7 +68,7 @@ class Patch {
  * and one or more .as source files. A zip with a single target uses the old
  * shape:
  *
- *   mod.json     name, description, target, platform, enabled and config[]
+ *   mod.json     name, description, target, platform, game, enabled and config[]
  *   *.as         whole-class ActionScript replacement
  *
  * Several classes can be bundled into one mod with a "targets" array, where
@@ -77,6 +86,8 @@ class Mod {
 	public var patches:Array<Patch>;
 	public var file:String;
 	public var config:Array<ConfigSpec>;
+	/** The game version it is written for ("game" in mod.json, 0.0.81 when missing). */
+	public var game:String = "0.0.81";
 
 	public function new(id:String, name:String, desc:String, platform:String,
 			enabled:Bool, patches:Array<Patch>, file:String, config:Array<ConfigSpec>) {
@@ -228,6 +239,11 @@ class ModStore {
 		}
 	}
 
+	/** The mods written for one game version. */
+	public static function loadFor(appDir:String, game:String, log:String->Void):Array<Mod> {
+		return [for (m in load(appDir, log)) if (m.game == game) m];
+	}
+
 	public static function load(appDir:String, log:String->Void):Array<Mod> {
 		var out = new Array<Mod>();
 		var d = dir(appDir);
@@ -310,13 +326,15 @@ class ModStore {
 			}
 		}
 
-		return new Mod(
+		var mod = new Mod(
 			str(meta, "id", Util.fileStem(file)),
 			str(meta, "name", Util.fileStem(file)),
 			str(meta, "description", ""),
 			platform, boolField(meta, "enabled", true),
 			patches, file, config
 		);
+		mod.game = str(meta, "game", mod.game);
+		return mod;
 	}
 
 	/** Resolves a "targets" file entry to the exact zip entry name. */

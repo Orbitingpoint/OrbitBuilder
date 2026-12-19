@@ -10,13 +10,14 @@ class Decompiler {
 		Util.mkdirs(s.outDir);
 		var job = Util.join([s.outDir, "decompiled-" + Util.stamp()]);
 		Util.mkdirs(job);
-		var target = Patcher.loadTarget(Util.baseDir());
+		var target = Patcher.detect(Util.baseDir(), input);
 		var swf = GameAssets.readSwf(input, target, log);
 		Util.writeBytes(Util.join([job, "game.swf"]), swf);
 		// Export readable scripts: rewrite the obfuscated identifiers first so the
 		// ActionScript you get back is the same source the patches are written against.
 		var exportSwf = Util.join([job, "game.swf"]);
-		if (!s.deobfuscate) log("Deobfuscation disabled in settings; exporting the raw SWF.");
+		if (target.cn) log("This client already has readable names.");
+		else if (!s.deobfuscate) log("Deobfuscation disabled in settings; exporting the raw SWF.");
 		else {
 			try {
 				var readable = Deobfuscator.run(swf, target, Util.join([job, "deobf-names.tsv"]), log);

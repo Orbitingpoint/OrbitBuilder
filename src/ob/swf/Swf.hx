@@ -93,6 +93,10 @@ class Le {
  */
 class Cws {
 	public static function parse(file:Bytes):{ver:Int, body:Bytes} {
+		// An uncompressed SWF (FWS) has the same header with the body as is.
+		if (file.length >= 8 && file.get(0) == 0x46 && file.get(1) == 0x57 && file.get(2) == 0x53) {
+			return {ver: file.get(3), body: file.sub(8, file.length - 8)};
+		}
 		if (file.length < 8 || file.get(0) != 0x43 || file.get(1) != 0x57 || file.get(2) != 0x53) {
 			throw "Not a CWS SWF (only compressed SWFs are supported).";
 		}

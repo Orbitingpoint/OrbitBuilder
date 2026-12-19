@@ -26,7 +26,17 @@ class CopyPcPack {
 			mkdirs(Path.directory(dst));
 			File.saveBytes(dst, File.getBytes(src));
 		}
+		copyDir("games", Path.join([outDir, "games"]));
 		Sys.println('copy-pc-pack: ${FILES.length} files -> $pcPack');
+	}
+
+	static function copyDir(src:String, dst:String):Void {
+		mkdirs(dst);
+		for (n in FileSystem.readDirectory(src)) {
+			var s = Path.join([src, n]), d = Path.join([dst, n]);
+			if (FileSystem.isDirectory(s)) copyDir(s, d);
+			else File.saveBytes(d, File.getBytes(s));
+		}
 	}
 
 	static function mkdirs(dir:String):Void {
