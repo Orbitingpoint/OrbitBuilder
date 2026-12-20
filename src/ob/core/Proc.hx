@@ -118,7 +118,8 @@ class Proc {
 
 	static function join(args:Array<String>):String {
 		var parts = new Array<String>();
-		for (a in args) parts.push(quote(a));
+		// The echoed command line also ends up in build.log, so it must not show the password.
+		for (i in 0...args.length) parts.push(i > 0 && args[i - 1] == "-storepass" ? "***" : quote(args[i]));
 		return parts.join(" ");
 	}
 

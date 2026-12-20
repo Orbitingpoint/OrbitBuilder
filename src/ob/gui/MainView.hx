@@ -33,12 +33,25 @@ class MainView extends MainLayout {
 
 		modPanel.onToggle = mods.toggle;
 		modPanel.onSelect = function(_) {};
+		modPanel.onConfigure = mods.configureSelected;
+		onReloadMods = function() loadMods(true);
+		onOpenMods = function() openFolder(ModStore.dir(appDir));
+		menuKeepWork.selected = settings.current().keepWorkFiles;
+		onKeepWork = function() {
+			// The wx menu ticks itself but does not report it back, so flip the saved value.
+			var keep = !settings.current().keepWorkFiles;
+			settings.setKeepWorkFiles(keep);
+			menuKeepWork.selected = keep;
+			log(keep ? "Builds keep their work files." : "Builds remove their work files when they succeed.");
+		};
 		logView.onActionDone = onActionDone;
 		onToolPaths = openToolSettings;
 		onCheckTools = function() checkTools(false);
 		onOpenSettings = function() openFolder(Util.baseDir());
 		browseBtn.onClick = function(_) browse();
 		buildBtn.onClick = function(_) runBuild();
+		playBtn.onClick = function(_) play();
+		openOutBtn.onClick = function(_) openOutput();
 		decompBtn.onClick = function(_) runDecompile();
 		cfgBtn.onClick = function(_) mods.configureSelected();
 		toolPathsBtn.onClick = function(_) openToolSettings();
@@ -48,6 +61,47 @@ class MainView extends MainLayout {
 			log("Settings saved.");
 		};
 		checkTools(true);
+		loadMods(false);
+		var last = settings.current().lastInput;
+		if (last.length > 0 && FileSystem.exists(last)) setInput(last);
+		refreshBuildButtons();
+	}
+
+	function loadMods(announce:Bool):Void {
+		if (busy) return;
+		try {
+			mods.load();
+			if (announce) log('${mods.mods.length} mod(s) loaded from ${ModStore.dir(Util.baseDir())}.');
+		} catch (e:Dynamic) {
+			log("ERROR: " + Util.describe(e));
+		}
+	}
+
+	/** The newest finished build of the selected game. */
+	function latestBuild():Null<String> {
+		return PcBuild.latest(settings.current().outDir, mods.target == null ? "pc-" : mods.target.jobPrefix);
+	}
+
+	/** Play and Open folder only work once there is a finished build. */
+	function refreshBuildButtons():Void {
+		var none = latestBuild() == null;
+		playBtn.disabled = none;
+		openOutBtn.disabled = none;
+	}
+
+	function play():Void {
+		var exe = latestBuild();
+		if (exe == null) {
+			log("No finished build of this game yet.");
+			return;
+		}
+		log("Starting " + exe);
+		openFolder(exe);
+	}
+
+	function openOutput():Void {
+		var exe = latestBuild();
+		if (exe != null) openFolder(haxe.io.Path.directory(exe));
 	}
 
 	function browse():Void {
@@ -76,6 +130,7 @@ class MainView extends MainLayout {
 		}
 		inputPath = path;
 		swfField.text = path;
+		settings.setLastInput(path);
 		try {
 			mods.selectGame(path);
 			log('${mods.target.title} selected: ${Util.fileName(path)}, ${mods.mods.length} mod(s) for it.');
@@ -83,6 +138,7 @@ class MainView extends MainLayout {
 			log("ERROR: " + Util.describe(e));
 		}
 		deobfCheck.disabled = mods.target != null && mods.target.cn;
+		refreshBuildButtons();
 	}
 
 	/** Opens the dialog that owns every external tool path, then saves on OK. */
@@ -97,6 +153,7 @@ class MainView extends MainLayout {
 			settings.save();
 			log("Tool settings saved: " + ObSettings.filePath(Util.baseDir()));
 			checkTools(true);
+			refreshBuildButtons();
 		};
 		d.showDialog();
 	}
@@ -170,6 +227,7 @@ class MainView extends MainLayout {
 	function setBusy(value:Bool):Void {
 		busy = value;
 		disabled = value;
+		if (!value) refreshBuildButtons();
 	}
 
 	function onActionDone(error:String, result:String):Void {

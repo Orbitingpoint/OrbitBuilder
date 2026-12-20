@@ -147,6 +147,23 @@ class Util {
 		return out;
 	}
 
+	/** Deletes a folder and everything in it. Only for folders this run created. */
+	public static function removeTree(dir:String):Void {
+		if (!FileSystem.exists(dir) || !FileSystem.isDirectory(dir)) return;
+		for (name in FileSystem.readDirectory(dir)) {
+			var p = join([dir, name]);
+			if (FileSystem.isDirectory(p)) removeTree(p);
+			else FileSystem.deleteFile(p);
+		}
+		FileSystem.deleteDirectory(dir);
+	}
+
+	/** "1m 05s" / "42s", for build logs. */
+	public static function elapsed(since:Float):String {
+		var t = Std.int(Sys.time() - since);
+		return t < 60 ? t + "s" : Std.int(t / 60) + "m " + StringTools.lpad("" + t % 60, "0", 2) + "s";
+	}
+
 	public static function fileSize(p:String):Float {
 		return FileSystem.stat(p).size;
 	}
@@ -288,6 +305,10 @@ class ObSettings {
 	public var deobfuscate:Bool;
 	public var windowWidth:Int;
 	public var windowHeight:Int;
+	/** The game file picked last, reopened at the next start. */
+	public var lastInput:String = "";
+	/** Keep the staging and mod work files of a successful build. */
+	public var keepWorkFiles:Bool = false;
 
 	public function new(airSdk:String, aneDir:String, appDesc:String, iconsDir:String, certP12:String, certPass:String, outDir:String,
 			ffdecJar:String, javaExe:String, deobfuscate:Bool = true, windowWidth:Int = 540, windowHeight:Int = 960) {
@@ -306,8 +327,11 @@ class ObSettings {
 	}
 
 	public function copy():ObSettings {
-		return new ObSettings(airSdk, aneDir, appDesc, iconsDir, certP12, certPass, outDir, ffdecJar, javaExe, deobfuscate,
+		var s = new ObSettings(airSdk, aneDir, appDesc, iconsDir, certP12, certPass, outDir, ffdecJar, javaExe, deobfuscate,
 			windowWidth, windowHeight);
+		s.lastInput = lastInput;
+		s.keepWorkFiles = keepWorkFiles;
+		return s;
 	}
 
 	public static function filePath(appDir:String):String {
@@ -402,7 +426,7 @@ class ObSettings {
 			if (!sys.FileSystem.exists(path)) return d;
 			var root:Dynamic = Json.parse(Util.readText(path));
 			if (root == null || !Std.isOfType(root, Dynamic)) return d;
-			return new ObSettings(
+			var s = new ObSettings(
 				Util.unquotePath(str(root, "AirSdk", d.airSdk)),
 				Util.unquotePath(str(root, "AneDir", d.aneDir)),
 				Util.unquotePath(str(root, "AppDesc", d.appDesc)),
@@ -416,6 +440,9 @@ class ObSettings {
 				integer(root, "WindowWidth", d.windowWidth),
 				integer(root, "WindowHeight", d.windowHeight)
 			);
+			s.lastInput = str(root, "LastInput", "");
+			s.keepWorkFiles = boolean(root, "KeepWorkFiles", false);
+			return s;
 		} catch (e:Dynamic) {
 			return d;
 		}
@@ -451,6 +478,8 @@ class ObSettings {
 		field(t, "OutDir", s.outDir, true);
 		field(t, "FfdecJar", s.ffdecJar, true);
 		field(t, "JavaExe", s.javaExe, true);
+		field(t, "LastInput", s.lastInput, true);
+		t.add('  "KeepWorkFiles": ${s.keepWorkFiles},\n');
 		t.add('  "Deobfuscate": ${s.deobfuscate},\n');
 		t.add('  "WindowWidth": ${s.windowWidth},\n');
 		t.add('  "WindowHeight": ${s.windowHeight}\n');

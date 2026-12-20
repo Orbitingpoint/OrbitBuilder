@@ -30,6 +30,11 @@ import sys.thread.Thread;
       <menuitem id="menuToolPaths" text="Tool paths and build settings..." />
       <menuitem id="menuCheckTools" text="Check tool setup" />
       <menuitem id="menuOpenSettings" text="Open settings folder" />
+      <menucheckbox id="menuKeepWork" text="Keep work files after a build" />
+    </menu>
+    <menu text="Mods">
+      <menuitem id="menuReloadMods" text="Reload mods" />
+      <menuitem id="menuOpenMods" text="Open mods folder" />
     </menu>
   </menubar>
 
@@ -49,6 +54,8 @@ import sys.thread.Thread;
 
   <hbox width="100%" height="42" style="spacing:8px;">
     <button id="buildBtn" text="Build Windows (.exe)" width="180" height="32" />
+    <button id="playBtn" text="Play" width="80" height="32" tooltip="Start the newest build." />
+    <button id="openOutBtn" text="Open folder" width="100" height="32" tooltip="Show the newest build in Explorer." />
     <button id="decompBtn" text="Decompile" width="130" height="32" />
     <button id="cfgBtn" text="Configure mod..." width="130" height="32" />
     <checkbox id="deobfCheck" text="Deobfuscate (readable names)" />
@@ -89,6 +96,9 @@ class MainLayout extends VBox {
 	public var onToolPaths:Void->Void;
 	public var onCheckTools:Void->Void;
 	public var onOpenSettings:Void->Void;
+	public var onKeepWork:Void->Void;
+	public var onReloadMods:Void->Void;
+	public var onOpenMods:Void->Void;
 
 	public function new() {
 		super();
@@ -123,6 +133,9 @@ class MainLayout extends VBox {
 				case "menuToolPaths": if (onToolPaths != null) onToolPaths();
 				case "menuCheckTools": if (onCheckTools != null) onCheckTools();
 				case "menuOpenSettings": if (onOpenSettings != null) onOpenSettings();
+				case "menuKeepWork": if (onKeepWork != null) onKeepWork();
+				case "menuReloadMods": if (onReloadMods != null) onReloadMods();
+				case "menuOpenMods": if (onOpenMods != null) onOpenMods();
 			}
 		};
 	}

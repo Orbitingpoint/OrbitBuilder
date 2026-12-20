@@ -1,5 +1,6 @@
 package ob.gui;
 
+import haxe.ui.containers.ScrollView;
 import haxe.ui.containers.VBox;
 import haxe.ui.data.ArrayDataSource;
 import haxe.ui.events.UIEvent;
@@ -54,28 +55,37 @@ class ModRow extends HBox {
  * ticking the checkbox toggles it.
  */
 class ModPanel extends VBox {
+	var list:ScrollView;
 	var rows:Array<ModRow> = [];
 	public var selectedIndex = -1;
 
 	public var onToggle:Int->Bool->Void;
 	public var onSelect:Int->Void;
+	public var onConfigure:Void->Void;
 
 	public function new() {
 		super();
 		percentWidth = 100;
 		percentHeight = 100;
 		styleString = "spacing: 0px;";
+
+		list = new ScrollView();
+		list.percentWidth = 100;
+		list.percentHeight = 100;
+		list.percentContentWidth = 100;
+		addComponent(list);
 	}
 
 	public function populate(mods:Array<Mod>):Void {
-		removeAllComponents();
+		// Not removeAllComponents: the wx ScrollView would drop its own content box too.
+		for (r in rows) list.removeComponent(r);
 		rows = [];
 		selectedIndex = -1;
 		var i = 0;
 		for (m in mods) {
-			var text = "[as3] " + m.name + " -> " + m.target
+			var text = m.name
 				+ (m.config.length > 0 ? "  (" + m.config.length + " setting" + (m.config.length == 1 ? "" : "s") + ")" : "");
-			addRow(new ModRow(text, ModConfig.isEnabled(m), i, m.desc));
+			addRow(new ModRow(text, ModConfig.isEnabled(m), i, m.desc + (m.desc.length > 0 ? "\n" : "") + "Replaces: " + m.target));
 			i++;
 		}
 	}
@@ -89,8 +99,12 @@ class ModPanel extends VBox {
 		// row handler does not toggle, so a checkbox click bubbling up cannot
 		// flip it twice.
 		row.onClick = function(e:MouseEvent) select(row.combinedIndex);
+		row.registerEvent(MouseEvent.DBL_CLICK, function(_) {
+			select(row.combinedIndex);
+			if (onConfigure != null) onConfigure();
+		});
 		rows.push(row);
-		addComponent(row);
+		list.addComponent(row);
 	}
 
 	public function select(index:Int):Void {

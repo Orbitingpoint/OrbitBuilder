@@ -12,6 +12,7 @@
 -resource OrbitResources/res/mods/image-scale-medium.zip@mods/image-scale-medium.zip
 -resource OrbitResources/res/mods/screen-fit-window.zip@mods/screen-fit-window.zip
 -resource OrbitResources/res/mods/live-resize.zip@mods/live-resize.zip
+-resource games/1.8.1/mods/pc-menu.zip@mods/pc-menu.zip
 -resource OrbitResources/res/mods/server-redirect.zip@mods/server-redirect.zip
 -resource OrbitResources/res/mods/reflipped-compat-layer.zip@mods/reflipped-compat-layer.zip
 # assets
