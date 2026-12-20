@@ -2,10 +2,11 @@ package ob.build;
 
 import sys.FileSystem;
 import haxe.io.Bytes;
+import haxe.io.BytesBuffer;
 import haxe.io.Path;
 import haxe.zip.Uncompress;
 
-/** Runs enabled as3 mods through FFDec's whole-class replace. */
+/** Puts the enabled mods in the game: as3 ones through FFDec's whole-class replace, swf ones as they are. */
 class CodePatcher {
 	/**
 	 * The enabled mods that apply to this build. Throws when two of them replace
@@ -18,7 +19,7 @@ class CodePatcher {
 		for (m in mods) {
 			if (!ModConfig.isEnabled(m)) continue;
 			if (m.platform != "all" && m.platform != "pc") {
-				log('[as3 ${m.id}] skipped (platform ${m.platform})');
+				log('[${m.id}] skipped (platform ${m.platform})');
 				continue;
 			}
 			for (p in m.patches) {
@@ -27,18 +28,45 @@ class CodePatcher {
 			}
 			enabled.push(m);
 		}
-		if (enabled.length == 0) return enabled;
+		if (![for (m in enabled) m.patches.length > 0].contains(true)) return enabled;
 		if (!Util.toolExists(s.javaExe)) throw 'Java not found: ${s.javaExe} (Tools > Tool paths and build settings).';
 		if (!Util.toolExists(s.ffdecJar)) throw 'FFDec jar not found: ${s.ffdecJar} (Tools > Tool paths and build settings).';
 		return enabled;
 	}
 
-	/** Replaces every class of the given mods (from select) in one FFDec run. */
+	/** Applies the given mods (from select). */
 	public static function apply(swf:Bytes, enabled:Array<Mod>, s:ObSettings, workdir:String, log:String->Void):Bytes {
 		if (enabled.length == 0) {
 			log("No code mods enabled.");
 			return swf;
 		}
+		var replacing = [for (m in enabled) if (m.code == null) m];
+		if (replacing.length > 0) swf = replace(swf, replacing, s, workdir, log);
+		var adding = [for (m in enabled) if (m.code != null) m];
+		return adding.length == 0 ? swf : add(swf, adding, log);
+	}
+
+	/** Adds the code of each mod as DoABC tags of its own, which run when the game starts. */
+	static function add(swf:Bytes, mods:Array<Mod>, log:String->Void):Bytes {
+		var game = Swf.parseCws(swf);
+		var tags = new BytesBuffer();
+		for (m in mods) {
+			var own = Swf.parseCws(m.code).body;
+			var found = Swf.listAbc(own);
+			if (found.length == 0) throw 'Mod "${m.name}" has no code in its .swf.';
+			for (a in found) {
+				var tag = Swf.abcTag(m.id, own.sub(a.abcStart, a.contentStart + a.contentLen - a.abcStart));
+				tags.addBytes(tag, 0, tag.length);
+			}
+			log('[swf ${m.id}] ${m.name} added');
+		}
+		var result = Swf.toCws(game.ver, Swf.addTags(game.body, tags.getBytes()));
+		Swf.validateCws(result, log);
+		return result;
+	}
+
+	/** Replaces every class of the given mods in one FFDec run. */
+	static function replace(swf:Bytes, enabled:Array<Mod>, s:ObSettings, workdir:String, log:String->Void):Bytes {
 		Util.mkdirs(workdir);
 		var total = 0;
 		for (m in enabled) total += m.patches.length;

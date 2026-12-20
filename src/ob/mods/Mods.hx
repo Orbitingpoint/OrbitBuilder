@@ -75,6 +75,9 @@ class Patch {
  * each entry names the class and the .as file that replaces it:
  *
  *   "targets": [ { "target": "com.foo.Bar", "file": "bar.as" }, ... ]
+ *
+ * A mod of type "swf" replaces nothing: the code of the one .swf in its zip is
+ * added to the game and runs at start. Any .as next to it is only its source.
  */
 class Mod {
 	public var id:String;
@@ -86,6 +89,10 @@ class Mod {
 	public var patches:Array<Patch>;
 	public var file:String;
 	public var config:Array<ConfigSpec>;
+	/** The compiled code a "swf" mod adds to the game, else null. */
+	public var code:Null<Bytes> = null;
+	/** The mod lets the game follow its window's size ("resizable" in mod.json), so the window may be resized. */
+	public var resizable:Bool = false;
 	/** The game version it is written for ("game" in mod.json, 0.0.81 when missing). */
 	public var game:String = "0.0.81";
 
@@ -262,6 +269,7 @@ class ModStore {
 		var zip = new ZipFile(file);
 		var metaName:String = null;
 		var sourceNames = new Array<String>();
+		var swfNames = new Array<String>();
 		var names = [for (n in zip.entries.keys()) n];
 		names.sort(Reflect.compare);
 		for (name in names) {
@@ -269,6 +277,7 @@ class ModStore {
 			if (lower.indexOf("__macosx/") == 0) continue;
 			if (lower == "mod.json") metaName = name;
 			if (StringTools.endsWith(lower, ".as")) sourceNames.push(name);
+			if (StringTools.endsWith(lower, ".swf")) swfNames.push(name);
 		}
 		if (metaName == null) {
 			for (name in names) if (StringTools.endsWith(name.toLowerCase(), ".json")) { metaName = name; break; }
@@ -282,16 +291,19 @@ class ModStore {
 		if (meta == null) throw "mod.json is not valid JSON";
 
 		var type = str(meta, "type", "as3").toLowerCase();
-		if (type != "as3") throw 'unsupported mod type "$type" (only as3 is supported)';
+		if (type != "as3" && type != "swf") throw 'unsupported mod type "$type" (only as3 and swf are supported)';
 		var platform = str(meta, "platform", "all").toLowerCase();
 		if (platform != "all" && platform != "pc") throw 'unknown platform "$platform"';
 
-		if (sourceNames.length == 0) throw "mod zip has no .as source";
+		if (type == "swf" && swfNames.length != 1) throw "mod zip must contain exactly one .swf";
+		if (type == "as3" && sourceNames.length == 0) throw "mod zip has no .as source";
 
 		// A "targets" array bundles several class replacements into one mod.
 		var patches = new Array<Patch>();
 		var list:Dynamic = Reflect.field(meta, "targets");
-		if (list != null) {
+		if (type == "swf") {
+			// nothing to replace
+		} else if (list != null) {
 			if (!Std.isOfType(list, Array)) throw '"targets" must be an array';
 			for (entry in (cast list:Array<Dynamic>)) {
 				var t = str(entry, "target", "");
@@ -308,7 +320,7 @@ class ModStore {
 			var srcName = sourceNames[0];
 			patches.push(new Patch(target, zip.read(srcName).toString(), srcName));
 		}
-		if (patches.length == 0) throw "mod has no class targets";
+		if (patches.length == 0 && type == "as3") throw "mod has no class targets";
 		var seen = new Map<String, Bool>();
 		for (p in patches) {
 			if (seen.exists(p.target)) throw 'mod repeats target ${p.target}';
@@ -334,6 +346,11 @@ class ModStore {
 			patches, file, config
 		);
 		mod.game = str(meta, "game", mod.game);
+		mod.resizable = Reflect.field(meta, "resizable") == true || StringTools.startsWith(mod.id.toLowerCase(), "live-resize");
+		if (type == "swf") {
+			mod.code = zip.read(swfNames[0]);
+			mod.target = "nothing, it adds its own code";
+		}
 		return mod;
 	}
 

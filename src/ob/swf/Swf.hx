@@ -32,6 +32,14 @@ class Swf {
 		return Tags.replaceAbc(body, loc, newAbc);
 	}
 
+	public static function abcTag(name:String, abc:Bytes):Bytes {
+		return Tags.abcTag(name, abc);
+	}
+
+	public static function addTags(body:Bytes, tags:Bytes):Bytes {
+		return Tags.addTags(body, tags);
+	}
+
 	public static function countTags(body:Bytes):Int {
 		return Tags.countTags(body);
 	}
@@ -256,6 +264,43 @@ class Tags {
 			throw "Tag grew past short form; unsupported.";
 		}
 		return out.toBytes();
+	}
+
+	/** A DoABC tag whose code runs when the SWF loads (no lazy flag). */
+	public static function abcTag(name:String, abc:Bytes):Bytes {
+		var label = Bytes.ofString(name);
+		var out = Bytes.alloc(6 + 4 + label.length + 1 + abc.length);
+		var h = (82 << 6) | 0x3F;
+		out.set(0, h & 0xFF);
+		out.set(1, h >> 8);
+		Le.writeU32(out, 2, out.length - 6);
+		out.blit(10, label, 0, label.length);
+		out.blit(11 + label.length, abc, 0, abc.length);
+		return out;
+	}
+
+	/** Puts whole tags before the SymbolClass tag that creates the main class. */
+	public static function addTags(body:Bytes, tags:Bytes):Bytes {
+		var at = -1, pos = rectLen(body) + 2 + 2;
+		while (pos < body.length) {
+			var start = pos;
+			var h = Le.u16(body, pos);
+			pos += 2;
+			var tid = h >> 6, ln = h & 0x3F;
+			if (ln == 0x3F) {
+				ln = Le.i32(body, pos);
+				pos += 4;
+			}
+			if (tid == 0) break;
+			if (tid == 76) at = start;
+			pos += ln;
+		}
+		if (at < 0) throw "The game's SWF has no SymbolClass tag.";
+		var out = new BytesBuffer();
+		out.addBytes(body, 0, at);
+		out.addBytes(tags, 0, tags.length);
+		out.addBytes(body, at, body.length - at);
+		return out.getBytes();
 	}
 
 	static function writeU32At(b:ByteBuf, p:Int, v:Int):Void {

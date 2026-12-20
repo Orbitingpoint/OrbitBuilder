@@ -114,13 +114,9 @@ class PcBuild {
 		for (name in target.companions) Util.writeBytes(Util.join([stage, name]), files.assets.get(name));
 		var desc = Util.join([stage, "application-win.xml"]);
 		Util.copyFile(descriptorFor(target, s), desc);
-		var liveResize = false;
-		for (m in mods) {
-			if (ModConfig.isEnabled(m) && (m.platform == "all" || m.platform == "pc")
-				&& StringTools.startsWith(m.id.toLowerCase(), "live-resize")) liveResize = true;
-		}
-		Descriptor.setWindowSize(desc, s, log, liveResize);
-		if (liveResize) log("Live resize/maximize enabled (live-resize mod).");
+		var resizing = [for (m in enabled) if (m.resizable) m.id];
+		Descriptor.setWindowSize(desc, s, log, resizing.length > 0);
+		if (resizing.length > 0) log('Live resize/maximize enabled (${resizing.join(", ")} mod).');
 		if (!FileSystem.exists(s.iconsDir)) throw 'Icons folder not found: ${s.iconsDir}';
 		Util.copyDir(s.iconsDir, Util.join([stage, "icons"]));
 		var extdir = prepareExtDir(aneDirsFor(target, s), Util.join([stage, "application-win.xml"]), job, log);
