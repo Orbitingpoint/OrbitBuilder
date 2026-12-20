@@ -14,6 +14,7 @@
 -resource OrbitResources/res/mods/live-resize.zip@mods/live-resize.zip
 -resource games/1.8.1/mods/pc-menu.zip@mods/pc-menu.zip
 -resource games/1.8.1/mods/search.zip@mods/search.zip
+-resource games/1.8.1/mods/sharp.zip@mods/sharp.zip
 -resource OrbitResources/res/mods/server-redirect.zip@mods/server-redirect.zip
 -resource OrbitResources/res/mods/reflipped-compat-layer.zip@mods/reflipped-compat-layer.zip
 # assets
