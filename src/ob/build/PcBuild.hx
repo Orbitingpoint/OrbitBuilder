@@ -56,14 +56,50 @@ class PcBuild {
 		return ext;
 	}
 
+	/** The newest finished build of a game in the output folder, or null. */
+	public static function latest(outDir:String, jobPrefix:String):Null<String> {
+		if (outDir.length == 0 || !FileSystem.exists(outDir) || !FileSystem.isDirectory(outDir)) return null;
+		var jobs = [for (n in FileSystem.readDirectory(outDir)) if (StringTools.startsWith(n, jobPrefix)) n];
+		jobs.sort(Reflect.compare);
+		jobs.reverse();
+		for (n in jobs) {
+			var exe = Util.join([outDir, n, "WorldFlipperPC", "WorldFlipper.exe"]);
+			if (FileSystem.exists(exe)) return exe;
+		}
+		return null;
+	}
+
 	/**
-	 * Builds from an extracted SWF or an Android APK
+	 * Builds from an extracted SWF or an Android APK. The log is also written to
+	 * build.log in the build's own folder.
 	 */
 	public static function run(input:String, mods:Array<Mod>, target:PatchTarget,
 			s:ObSettings, log:String->Void):String {
 		checkPrereqs(target, s, log);
-		log("Building " + target.title + ".");
+		var enabled = CodePatcher.select(mods, s, log);
 		var job = Util.join([s.outDir, target.jobPrefix + Util.stamp()]);
+		Util.mkdirs(job);
+		var file = sys.io.File.write(Util.join([job, "build.log"]));
+		var both = function(line:String) {
+			log(line);
+			file.writeString(line + "\r\n");
+			file.flush();
+		};
+		try {
+			var exe = build(input, mods, enabled, target, s, job, both);
+			file.close();
+			return exe;
+		} catch (e:Dynamic) {
+			file.writeString("FAILED: " + Util.describe(e) + "\r\n");
+			file.close();
+			throw e;
+		}
+	}
+
+	static function build(input:String, mods:Array<Mod>, enabled:Array<Mod>, target:PatchTarget,
+			s:ObSettings, job:String, log:String->Void):String {
+		var started = Sys.time();
+		log("Building " + target.title + ".");
 		var stage = Util.join([job, "app"]);
 		Util.mkdirs(stage);
 		var files = GameAssets.load(input, target, log);
@@ -73,7 +109,7 @@ class PcBuild {
 		if (target.cn) swf = CnPatch.apply(swf, target, log);
 		else if (s.deobfuscate) swf = Deobfuscator.run(swf, target, Util.join([job, "deobf-names.tsv"]), log);
 		else log("Deobfuscation disabled in settings; identifiers stay obfuscated.");
-		swf = CodePatcher.apply(swf, mods, s, Util.join([job, "codework"]), log);
+		swf = CodePatcher.apply(swf, enabled, s, Util.join([job, "codework"]), log);
 		Util.writeBytes(Util.join([stage, "worldflipper_android_release.swf"]), swf);
 		for (name in target.companions) Util.writeBytes(Util.join([stage, name]), files.assets.get(name));
 		var desc = Util.join([stage, "application-win.xml"]);
@@ -98,8 +134,19 @@ class PcBuild {
 		var exe = Util.join([bundle, "WorldFlipper.exe"]);
 		if (!FileSystem.exists(exe)) throw "ADT finished but WorldFlipper.exe is missing.";
 		if (!target.cn) writeShimServer(bundle, mods, log);
-		log('WINDOWS BUILD OK: $exe');
+		if (!s.keepWorkFiles) removeWorkFiles([stage, extdir, Util.join([job, "codework"])], log);
+		log('WINDOWS BUILD OK in ${Util.elapsed(started)}: $exe');
 		return exe;
+	}
+
+	/** Deletes this build's own work folders; a leftover file never fails the build. */
+	static function removeWorkFiles(dirs:Array<String>, log:String->Void):Void {
+		try {
+			for (d in dirs) Util.removeTree(d);
+			log("Work files removed (Tools > Keep work files keeps them).");
+		} catch (e:Dynamic) {
+			log("Could not remove every work file: " + Util.describe(e));
+		}
 	}
 
 	/** The PC ANE shim that stands in for the Kakao SDK reads the private server

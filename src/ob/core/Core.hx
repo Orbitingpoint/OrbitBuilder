@@ -111,7 +111,7 @@ class PatchTarget {
 	public var companions:Array<String> = GameAssets.COMPANIONS;
 	/** Folder with this game's own descriptor and extensions; empty = the paths in the settings. */
 	public var packDir:String = "";
-	/** Build folder prefix. */
+	/** Build folder prefix, so each game finds its own newest build. */
 	public var jobPrefix:String = "pc-";
 	/** The CN client: readable names already, patched by CnPatch, any GlobalPoint build of it. */
 	public var cn:Bool = false;

@@ -60,7 +60,20 @@ class SettingsController {
 		ObSettings.save(appDir, settings);
 	}
 
+	public function setLastInput(path:String):Void {
+		if (settings.lastInput == path) return;
+		settings.lastInput = path;
+		ObSettings.save(appDir, settings);
+	}
+
+	public function setKeepWorkFiles(keep:Bool):Void {
+		settings.keepWorkFiles = keep;
+		ObSettings.save(appDir, settings);
+	}
+
 	function windowSize():{w:Int, h:Int} {
+		// The field has no text yet while the window is being created.
+		if (winField.text == null) return {w: settings.windowWidth, h: settings.windowHeight};
 		var t = StringTools.trim(winField.text);
 		var re = new EReg("^(\\d{2,5})\\s*[xX*]\\s*(\\d{2,5})$", "");
 		if (re.match(t)) return {w: Std.parseInt(re.matched(1)), h: Std.parseInt(re.matched(2))};
