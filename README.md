@@ -79,7 +79,7 @@ OrbitBuilder can also build version 1.8.1, the game [GlobalPoint](https://github
 | ANE files (`out_shim` folder) | [OrbitAne](https://github.com/Orbitingpoint/OrbitAne) |
 | Six more ANE files for 1.8.1 | [jistingrid/OrbitBuilder](https://github.com/jistingrid/OrbitBuilder/tree/globalorbit/games/1.8.1/ane) |
 
-FFDec is not needed for 1.8.1.
+FFDec is only needed for the search fix mod. Without it, switch that mod off.
 
 **2. Add the six ANE files**
 
@@ -87,11 +87,11 @@ Put them in `games\1.8.1\ane`, next to `OrbitBuilder.exe`.
 
 **3. Set the tool paths**
 
-Open **Tools > Tool paths and build settings** and fill in **AIR SDK folder**, **Java executable** and the ANE folder (`out_shim`). Press **Check paths**. FFDec may stay missing.
+Open **Tools > Tool paths and build settings** and fill in **AIR SDK folder**, **Java executable**, the ANE folder (`out_shim`) and **FFDec.jar** ([FFDec](https://github.com/jindrapetrik/jpexs-decompiler/releases)). Press **Check paths**.
 
 **4. Choose the APK**
 
-Press **Browse** and pick the build 25 APK. OrbitBuilder recognises 1.8.1 by itself and shows the mods made for it. Leave **PC window and F1 menu** on if you want to resize the window and use the in-game PC options.
+Press **Browse** and pick the build 25 APK. OrbitBuilder recognises 1.8.1 by itself and shows the mods made for it. Leave **PC window and F1 menu** on if you want to resize the window and use the in-game PC options, and **Search and text boxes for PC** on for working searches. That one adds about a minute to the build.
 
 **5. Build**
 
@@ -104,6 +104,8 @@ The game needs a GlobalPoint server and about 10.5 GB of game files before it ca
 ### Window and keys
 
 Drag the window's edges to resize it, or maximize it. The game keeps its shape, and the window opens at the size you last used. Small windows are drawn smoothly; **Smooth Picture** in the F1 menu switches between 4x, 2x and 1x (off).
+
+The **Search and text boxes for PC** mod makes searches ignore capital letters and spaces, and lets OK be clicked while typing.
 
 **F1** opens the PC options: volume, always on top, keep playing when the window loses focus, smooth picture, and the keys.
 
